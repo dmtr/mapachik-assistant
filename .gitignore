@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+config.json
+.mapachik/
+.mapachik-simplex/
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.jsonl
+.DS_Store

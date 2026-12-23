@@ -1,0 +1,33 @@
+{
+  "name": "mapachik",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": "24.x" },
+  "overrides": {
+    "@earendil-works/pi-coding-agent": {
+      "semver": "7.8.6"
+    }
+  },
+  "type": "module",
+  "bin": {
+    "mapachik": "src/main.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test test/*.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@earendil-works/chord": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@earendil-works/pi-durable": "1.11.0",
+    "@js-temporal/polyfill": "0.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}
