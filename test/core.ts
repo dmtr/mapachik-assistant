@@ -94,8 +94,10 @@ test("validateWorkerPaths rejects unsafe overlaps and mounts", () => {
     () => validateWorkerPaths(state, state, code, nodeBin),
     /outside Mapachik storage/,
   );
+  // Keep the installation, executable and state outside /tmp so only the
+  // mount restriction matches, even when the test fixtures live under /tmp.
   assert.throws(
-    () => validateWorkerPaths("/tmp", state, code, nodeBin),
+    () => validateWorkerPaths("/tmp", "/var", "/bin", "/bin/sh"),
     /outside Mapachik storage/,
   );
 });
