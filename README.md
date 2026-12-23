@@ -1,3 +1,5 @@
+<img src="assets/logo.png" alt="Mapachik logo" width="160">
+
 # Mapachik
 
 Mapachik is an experimental personal assistant for the terminal and SimpleX Chat. Chat with a local llama.cpp model or OpenAI, schedule reminders and prompts, and optionally delegate coding tasks to Pi workers.
