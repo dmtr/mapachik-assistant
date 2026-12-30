@@ -6,7 +6,7 @@ Mapachik is an experimental personal assistant for the terminal and SimpleX Chat
 
 Pi Durable stores the conversation in SQLite. Local chat and one authorized SimpleX contact share the same history. Coding workers use separate settings and a JSONL transcript per project.
 
-**Requirements:** Node.js 24. Chat and reminders work on macOS and Linux. Coding workers require Linux and Bubblewrap. Read [Security](SECURITY.md) before enabling remote access or workers.
+**Requirements:** Node.js 24. Chat and reminders work on macOS and Linux. Coding workers require Linux and Bubblewrap. Read [Security](SECURITY.md) before enabling remote access or workers. Diagrams of the system are in [docs/architecture.md](docs/architecture.md).
 
 ## Local setup
 
