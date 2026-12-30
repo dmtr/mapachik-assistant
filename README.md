@@ -21,7 +21,7 @@ npm start -- chat
 
 Try `/tasks` and `/sessions` without any model credentials. Use `/quit` to exit. Run `init` only once. For the default OpenAI model, set `OPENAI_API_KEY` in your environment before starting chat.
 
-For local chat and scheduled prompts, set `"model": "llama:qwen4-35b"` in `~/.mapachik/config.json`, replacing the alias with one from your llama.cpp server. Start the server on `127.0.0.1:8080` before Mapachik. This mode uses only the local OpenAI-compatible chat completions endpoint, without an OpenAI key or cloud fallback. It does not configure Pi workers. Restart Mapachik after changing models.
+For local chat and scheduled prompts, set `"model": "llama:qwen4-35b"` in `~/.mapachik/config.json`, replacing the alias with one from your llama.cpp server. Start the server on `127.0.0.1:8080` before Mapachik. This mode uses only the local OpenAI-compatible chat completions endpoint, without an OpenAI key or cloud fallback. The macOS Docker worker uses the same local alias; Linux workers have separate settings. Restart Mapachik after changing models.
 
 Edit ~/.mapachik/config.json before starting. MAPACHIK_HOME overrides this directory. Set projects to a map of short names to trusted absolute paths, for example `{"backend":"/home/me/backend"}`. Keep each name bound to the same directory. Run only one instance per home. Local chat and SimpleX share the same conversation.
 
@@ -65,6 +65,21 @@ The daemon records a claim before dispatch. Interrupted runs are marked uncertai
 Each notification reserves its own retry before sending. Delays from attempt start double from one minute to a maximum of one hour, including across reconnects and restarts. Unconfirmed sends can produce duplicates. SQLite retains the result, attempt count (`attempts`), retry deadline (`retry_at`, Unix milliseconds for unsent rows), and last notification status (`notification`). Retries only resend the stored text. Keep a separate private home per owner. Do not reassign a home with pending results.
 
 ## Worker requirements
+
+### macOS (Apple Silicon, Colima)
+
+Install Homebrew Docker at `/opt/homebrew/bin/docker`, start the default Colima VM, and use a local `llama:<alias>` model. Build the image from the same checkout as the daemon and rebuild after updating dependencies or the image entrypoint:
+
+```sh
+docker -H "unix://$HOME/.colima/default/docker.sock" build -f docker/Dockerfile -t mapachik-worker:local .
+TEST_DOCKER=1 npm test
+```
+
+The optional integration test runs a real local Qwen4 worker. The VM must be running to start or resume workers; the daemon does not start Colima. No host-native fallback is used. Linux Pi runs in an ephemeral, read-only container with writable temporary storage, a writable project checkout and a private persistent worker directory. Colima maps host-owned files to container root; all capabilities are dropped. Python 3, pytest, Git and ripgrep are included. The worker has no external network, Docker socket or cloud keys. Only text/tool chat completions for the selected local model are relayed over standard I/O. Bake additional dependencies into the image; host virtual environments are not Linux environments.
+
+Only configure trusted projects. The worker can read and modify **all** files in the mounted checkout, including hidden files, Git metadata and ignored data. Review changes before running them on the host. Use a separate clean checkout if a project contains secrets. Stop and resume workers explicitly after restarting the daemon.
+
+### Linux
 
 Pi workers require Linux, Node.js 24, Bubblewrap at `/usr/bin/bwrap` and permitted user namespaces. Worker launch fails closed if isolation is unavailable. Use separate directories for the running installation, Node runtime, project checkout and Mapachik state. Give workers no writable access to the installation. Keep your Mapachik home private (0700).
 

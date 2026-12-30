@@ -101,7 +101,7 @@ if (mode === "init") {
       config.projects,
       config.timeZone,
     );
-    workers = new Workers(home, config.projects);
+    workers = new Workers(home, config.projects, config.model);
     agent = await openAgent(
       join(home, "durable.sqlite"),
       config.model,

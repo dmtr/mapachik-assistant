@@ -9,6 +9,8 @@ import {
   type Stats,
 } from "node:fs";
 
+import { docker, socket } from "./docker.ts";
+import { existsSync } from "node:fs";
 import type { Outcome } from "./schedule.ts";
 
 const WORKER_COMMANDS = new Set([
@@ -80,7 +82,9 @@ export class Workers {
   cancellations = new Map<string, () => void>();
   reserved = new Set<string>();
   stateTimeoutMs = 3000;
-  constructor(dir: string, projects: Record<string, string>) {
+  model: string;
+  constructor(dir: string, projects: Record<string, string>, model = "") {
+    this.model = model;
     this.dir = dir;
     this.projects = projects;
   }
@@ -244,10 +248,23 @@ export class Workers {
         if (localStat && !localStat.isFile()) throw Error("Invalid session");
         if ((localStat !== null) !== (cmd === "/resume"))
           return localStat !== null ? "Use /resume." : "Use /start.";
+        const mac = process.platform === "darwin";
+        if (mac && !/^llama:[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(this.model))
+          return "macOS workers require a local llama:<alias> model.";
+        if (mac && (!existsSync(docker) || !existsSync(socket)))
+          return "Docker unavailable. Check Homebrew Docker and start Colima.";
         const client = new RpcClient({
           cwd: project,
-          env: { MAPACHIK_WORKER_HOME: home },
-          cliPath: fileURLToPath(new URL("./launch.ts", import.meta.url)),
+          env: {
+            MAPACHIK_WORKER_HOME: home,
+            MAPACHIK_DOCKER_MODEL: this.model.slice(6),
+          },
+          cliPath: fileURLToPath(
+            new URL(
+              mac ? "./launch-docker.ts" : "./launch.ts",
+              import.meta.url,
+            ),
+          ),
           args: ["--session", file],
         });
         try {
@@ -258,6 +275,14 @@ export class Workers {
           return "Running " + id;
         } catch (error) {
           await client.stop().catch(() => {});
+          if (mac) {
+            console.error(error);
+            return (
+              "Cannot start " +
+              id +
+              ". Check Colima, the mapachik-worker:local image and assistant logs."
+            );
+          }
           throw error;
         }
       } finally {
