@@ -79,6 +79,7 @@ export class Workers {
   projects: Record<string, string>;
   cancellations = new Map<string, () => void>();
   reserved = new Set<string>();
+  stateTimeoutMs = 3000;
   constructor(dir: string, projects: Record<string, string>) {
     this.dir = dir;
     this.projects = projects;
@@ -87,6 +88,35 @@ export class Workers {
     if (this.active.get(id) === worker) this.active.delete(id);
     this.cancellations.get(id)?.();
     await worker.stop().catch(() => {});
+  }
+  // One project's /sessions state. A wedged worker must not stall the whole
+  // listing for RpcClient's 30 s request timeout.
+  private async session(id: string) {
+    const worker = this.active.get(id);
+    if (!worker) return this.reserved.has(id) ? "starting" : "stopped";
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const state = await Promise.race([
+        worker.getState(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(Error("State timeout")),
+            this.stateTimeoutMs,
+          );
+        }),
+      ]);
+      return state.isStreaming ||
+        state.isCompacting ||
+        state.pendingMessageCount
+        ? "working"
+        : "running";
+    } catch (error) {
+      if (!isProcessDeadError(error)) return "unavailable";
+      await this.evict(id, worker);
+      return "stopped";
+    } finally {
+      clearTimeout(timer);
+    }
   }
   async delegate(
     id: string,
@@ -176,14 +206,13 @@ export class Workers {
   }
   async command(line: string) {
     const [cmd, id] = line.split(/\s+/);
-    if (cmd === "/sessions")
-      return (
-        Object.keys(this.projects)
-          .map(
-            (key) => key + " " + (this.active.has(key) ? "running" : "stopped"),
-          )
-          .join("\n") || "No projects configured."
+    if (cmd === "/sessions") {
+      const keys = Object.keys(this.projects);
+      const rows = await Promise.all(
+        keys.map(async (key) => key + " " + (await this.session(key))),
       );
+      return rows.join("\n") || "No projects configured.";
+    }
     if (!WORKER_COMMANDS.has(cmd)) return "Unknown command.";
     if (!/^[a-zA-Z0-9_-]+$/.test(id || "") || !Object.hasOwn(this.projects, id))
       return "Unknown project.";

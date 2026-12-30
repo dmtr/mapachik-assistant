@@ -183,6 +183,65 @@ test("worker commands validate order, preserve ask newlines, and evict dead work
   assert.equal(stopCalls, 2);
 });
 
+test("/sessions reports each worker's state, bounded by a timeout", async () => {
+  assert.equal(
+    await new Workers(dir, {}).command("/sessions"),
+    "No projects configured.",
+  );
+  const names = ["idle", "busy", "booting", "off", "flaky", "stuck", "dead"];
+  const w = new Workers(dir, Object.fromEntries(names.map((n) => [n, dir])));
+  w.stateTimeoutMs = 20;
+  let stopped = 0;
+  const worker = (getState: () => Promise<unknown>) =>
+    ({
+      getState,
+      stop: async () => {
+        stopped++;
+      },
+    }) as unknown as RpcClient;
+  const state = (pendingMessageCount: number) => async () => ({
+    isStreaming: false,
+    isCompacting: false,
+    pendingMessageCount,
+  });
+  w.active.set("idle", worker(state(0)));
+  w.active.set("busy", worker(state(1)));
+  w.reserved.add("booting");
+  w.active.set(
+    "flaky",
+    worker(async () => {
+      throw Error("Timeout waiting for response to get_state");
+    }),
+  );
+  w.active.set(
+    "stuck",
+    worker(() => new Promise(() => {})),
+  );
+  w.active.set(
+    "dead",
+    worker(async () => {
+      throw Error("Agent process exited (code=1 signal=null)");
+    }),
+  );
+  const started = Date.now();
+  assert.equal(
+    await w.command("/sessions"),
+    [
+      "idle running",
+      "busy working",
+      "booting starting",
+      "off stopped",
+      "flaky unavailable",
+      "stuck unavailable",
+      "dead stopped",
+    ].join("\n"),
+  );
+  assert.ok(Date.now() - started < 1000);
+  // Only the dead worker is evicted; unresponsive ones are left for /stop.
+  assert.equal(stopped, 1);
+  assert.deepEqual([...w.active.keys()], ["idle", "busy", "flaky", "stuck"]);
+});
+
 test("real Pi RPC lifecycle", { skip: !process.env.TEST_RPC }, async () => {
   const previousHome = process.env.HOME;
   process.env.HOME = dir;

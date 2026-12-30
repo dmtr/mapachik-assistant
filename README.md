@@ -27,7 +27,7 @@ Edit ~/.mapachik/config.json before starting. MAPACHIK_HOME overrides this direc
 
 | Command | Action |
 | --- | --- |
-| /sessions | List configured projects |
+| /sessions | List configured projects and whether each worker is stopped, starting, running, working or unavailable |
 | /start backend | Start a new Pi session |
 | /ask backend Review the tests | Submit work |
 | /status backend | Check progress or read the last reply |
